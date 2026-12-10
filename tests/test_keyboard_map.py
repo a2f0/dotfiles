@@ -12,9 +12,9 @@ class KeyboardMapTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="keyboard test ") as directory:
             caller = Path(directory).resolve()
             checkout = caller / "checkouts" / "my dotfiles"
-            script = checkout / "files/shellcheck/kb.sh"
+            script = checkout / "files/shellcheck/kb-linux.sh"
             script.parent.mkdir(parents=True)
-            shutil.copy2(source / "files/shellcheck/kb.sh", script)
+            shutil.copy2(source / "files/shellcheck/kb-linux.sh", script)
             (checkout / "files/Xmodmap-Das-Keyboard-Mac").touch()
             for name, body in {
                 "xset": "exit 0",
