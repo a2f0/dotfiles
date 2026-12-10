@@ -15,7 +15,7 @@ alias unlockagent="echo 'test' | gpg --sign --default-key 6FFAEA28B304FA98E75218
 alias vi="nvim"
 alias vim="nvim"
 alias remain="git switch main && git pull"
-alias snp="git stash && git pull && git stash pop"
+alias snp="git pull --autostash"
 
 if [ "$(uname -n)" = x1 ]; then
     alias clipboard="xclip -out | xclip -selection clipboard"
