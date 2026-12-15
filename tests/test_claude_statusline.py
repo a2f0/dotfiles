@@ -1,7 +1,9 @@
 """Claude Code status line host, folder, branch, model, identity, and weekly cap regressions."""
 
 from datetime import datetime, timedelta, timezone
+import errno
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -130,6 +132,54 @@ class FolderTests(unittest.TestCase):
             output,
             segment("📁", "/u/me/x%1B%5D0%3Bowned%07", "~/x?]0;owned?"),
         )
+
+
+class ScratchRootsTests(unittest.TestCase):
+    def test_env_and_default_roots_are_resolved_and_deduplicated(self):
+        env = {
+            "TMPDIR": "/tmp/",
+            "TEMP": "/scratch/temp/",
+            "TMP": "/scratch/tmp",
+        }
+        self.assertEqual(
+            statusline.scratch_roots(HOME, env),
+            [
+                os.path.realpath("/tmp"),
+                os.path.realpath("/scratch/temp"),
+                os.path.realpath("/scratch/tmp"),
+                os.path.realpath("/u/me/tmp"),
+                os.path.realpath("/var/tmp"),
+            ],
+        )
+
+    def test_unusable_env_roots_and_home_are_ignored(self):
+        env = {
+            "TMPDIR": "",
+            "TEMP": "relative/tmp",
+            "TMP": "/",
+        }
+        expected = [os.path.realpath("/tmp"), os.path.realpath("/var/tmp")]
+        self.assertEqual(statusline.scratch_roots("", env), expected)
+        self.assertEqual(statusline.scratch_roots("~", {"TMPDIR": "/tmp/bad\x00dir"}), expected)
+
+    def test_disk_full_does_not_fail_scratch_root_lookup_or_render(self):
+        out = io.StringIO()
+        with mock.patch.object(os, "open", side_effect=OSError(errno.ENOSPC, "No space left on device")) as open_mock, \
+                mock.patch.dict(os.environ, {"TMPDIR": "/nonexistent/tmp"}, clear=True), \
+                mock.patch.object(statusline.os.path, "expanduser", return_value=HOME), \
+                mock.patch.object(statusline, "git_labels", return_value=(None, None)), \
+                mock.patch.object(statusline, "session_account", return_value=None), \
+                mock.patch.object(statusline.socket, "gethostname", return_value="laptop.local"), \
+                mock.patch.object(statusline.sys, "stdin", io.StringIO(json.dumps({"cwd": "/u/me/dotfiles"}))), \
+                mock.patch.object(statusline.sys, "stdout", out):
+            roots = statusline.scratch_roots(HOME)
+            statusline.main()
+        self.assertEqual(roots[0], os.path.realpath("/nonexistent/tmp"))
+        self.assertEqual(
+            out.getvalue(),
+            f"💻 laptop | {segment('📁', '/u/me/dotfiles', '~/dotfiles')}\n",
+        )
+        open_mock.assert_not_called()
 
 
 class ModelTests(unittest.TestCase):
@@ -404,6 +454,22 @@ class WorktreeTests(unittest.TestCase):
         self.git("clone", "--quiet", "--bare", str(self.project), str(bare))
         checkout = self.worktree(bare, "bare-checkout", "topic")
         self.assertEqual(self.render(checkout), segment("🌳", checkout, "shared/bare-checkout") + " | 🌿 topic\n")
+
+    def test_unwritable_tmpdir_renders_scratch_folder_without_writing(self):
+        readonly = self.root / "readonly-tmp"
+        workdir = readonly / "task"
+        workdir.mkdir(parents=True)
+        readonly.chmod(0o555)
+        self.addCleanup(readonly.chmod, 0o755)
+        env = self.env | {"TMPDIR": str(readonly), "TEMP": "", "TMP": ""}
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)],
+            input=json.dumps({"cwd": str(workdir)}),
+            env=env, check=True, capture_output=True, text=True, timeout=30,
+        )
+        host = statusline.host_label(socket.gethostname())
+        prefix = f"{host} | " if host else ""
+        self.assertEqual(result.stdout, prefix + segment("🗑", workdir, "task") + "\n")
 
 
 if __name__ == "__main__":
