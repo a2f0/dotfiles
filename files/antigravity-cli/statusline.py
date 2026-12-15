@@ -20,7 +20,6 @@ import re
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 
 MAX_LENGTH = 40
@@ -38,9 +37,24 @@ def relative_within(root, path):
     return relative
 
 
-def scratch_roots(home):
-    roots = [tempfile.gettempdir(), os.path.join(home, "tmp"), "/tmp", "/var/tmp"]
-    return [os.path.realpath(root) for root in roots]
+def scratch_roots(home, env=None):
+    """Return resolved temporary roots without probing writability on disk."""
+    env = os.environ if env is None else env
+    candidates = [env.get(name) for name in ("TMPDIR", "TEMP", "TMP")]
+    if isinstance(home, str) and os.path.isabs(home):
+        candidates.append(os.path.join(home, "tmp"))
+    candidates.extend(("/tmp", "/var/tmp"))
+    roots = []
+    for candidate in candidates:
+        if not isinstance(candidate, str) or not os.path.isabs(candidate):
+            continue
+        try:
+            real = os.path.realpath(candidate)
+        except (OSError, ValueError):
+            continue
+        if real != os.sep and real not in roots:
+            roots.append(real)
+    return roots
 
 
 def abbreviate_home(path, home):
