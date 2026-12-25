@@ -14,7 +14,7 @@ install Homebrew's `openssl@3` for launchers with a minimal `PATH`.
 ```bash
 # Install the pinned tools, Python dependencies, and pre-commit hooks
 mise install
-./runAnsible.sh --help            # bootstrap .venv without provisioning
+mise exec -- ./runAnsible.sh --help  # bootstrap .venv without provisioning
 source .venv/bin/activate
 pre-commit install
 

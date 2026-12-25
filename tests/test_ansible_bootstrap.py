@@ -150,6 +150,44 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(marker.exists())
 
+    def write_old_python_shim(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            "#!/bin/sh\n"
+            "case \"$*\" in\n"
+            "  *\"version_info >= (3, 13)\"*) exit 1 ;;\n"
+            "  *\"version_info[:3]\"*) echo 3.12.3; exit 0 ;;\n"
+            "  *) echo unexpected invocation >&2; exit 99 ;;\n"
+            "esac\n"
+        )
+        path.chmod(0o755)
+
+    def test_old_system_python_fails_before_creating_venv(self):
+        fake_bin = self.root / "old-python-bin"
+        self.write_old_python_shim(fake_bin / "python3")
+        result = self.launch(PATH=f"{fake_bin}{os.pathsep}/usr/bin{os.pathsep}/bin")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Python 3.13 or newer is required", result.stderr)
+        self.assertIn("3.12.3", result.stderr)
+        self.assertIn("mise exec --", result.stderr)
+        self.assertNotIn("docs/dependency-upgrades.md", result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse((self.checkout / ".venv").exists())
+
+    def test_old_existing_venv_fails_before_pip(self):
+        self.write_old_python_shim(self.python)
+        config = self.checkout / ".venv/pyvenv.cfg"
+        config.write_text("version = 3.12.3\n")
+        original = config.read_bytes()
+        result = self.launch()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Python 3.13 or newer is required", result.stderr)
+        self.assertIn("3.12.3", result.stderr)
+        self.assertIn("docs/dependency-upgrades.md", result.stderr)
+        self.assertNotIn("mise exec --", result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(config.read_bytes(), original)
+
 
 if __name__ == "__main__":
     unittest.main()

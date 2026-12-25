@@ -86,19 +86,23 @@ severity = "warning"
   assert.equal(toml.output, ordinary.output);
 });
 
-test("the secured parser resolves naturally under its reviewed CLI owner", () => {
+test("the secured parser and regex engine resolve naturally under their reviewed owners", () => {
   const errors = [];
   const lock = parseJsonc(readFileSync(new URL("../bun.lock", import.meta.url), "utf8"), errors, { allowTrailingComma: true });
   assert.equal(errors.length, 0);
   const owners = Object.entries(lock.packages).filter(([, entry]) => entry[2]?.dependencies?.["smol-toml"]);
   assert.deepEqual(owners.map(([name]) => name), ["markdownlint-cli2"]);
-  assert.equal(owners[0][1][0], "markdownlint-cli2@0.24.0");
+  assert.equal(owners[0][1][0], "markdownlint-cli2@0.25.0");
   assert.equal(owners[0][1][2].dependencies["smol-toml"], "1.9.1");
+  assert.equal(owners[0][1][2].dependencies["markdownlint"], "0.42.2");
   const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  const securityOverrides = { "markdownlint@0.42.0": { re2js: "2.8.7" } };
-  assert.deepEqual(manifest.overrides, securityOverrides);
-  assert.deepEqual(lock.overrides, securityOverrides);
-  assert.equal(lock.packages["re2js"][0], "re2js@2.8.7");
+  assert.equal(manifest.overrides, undefined);
+  assert.equal(manifest.patchedDependencies, undefined);
+  assert.equal(lock.overrides, undefined);
+  assert.equal(lock.patchedDependencies, undefined);
+  assert.equal(lock.packages["markdownlint"][0], "markdownlint@0.42.2");
+  assert.equal(lock.packages["markdownlint"][2].dependencies["re2js"], "2.9.1");
+  assert.equal(lock.packages["re2js"][0], "re2js@2.9.1");
   assert.equal(lock.packages["smol-toml"][0], "smol-toml@1.9.1");
 });
 
@@ -107,7 +111,7 @@ test("markdownlint's regex dependency bounds repeated lookbehind matching", () =
   const owner = createRequire(cliOwner.resolve("markdownlint"));
   const enginePath = owner.resolve("re2js");
   const engine = JSON.parse(readFileSync(join(dirname(enginePath), "../package.json"), "utf8"));
-  assert.equal(engine.version, "2.8.7");
+  assert.equal(engine.version, "2.9.1");
   const result = spawnSync(process.execPath, ["-e", `
     const { RE2JS } = require(${JSON.stringify(enginePath)});
     const matcher = RE2JS.compile("(?<=a)b", RE2JS.LOOKBEHINDS).matcher("ab".repeat(16000));
