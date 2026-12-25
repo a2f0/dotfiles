@@ -169,8 +169,8 @@ class BootstrapTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Python 3.13 or newer is required", result.stderr)
         self.assertIn("3.12.3", result.stderr)
-        self.assertIn("mise exec -- ./runAnsible.sh", result.stderr)
-        self.assertIn("docs/dependency-upgrades.md", result.stderr)
+        self.assertIn("mise exec --", result.stderr)
+        self.assertNotIn("docs/dependency-upgrades.md", result.stderr)
         self.assertEqual(result.stdout, "")
         self.assertFalse((self.checkout / ".venv").exists())
 
@@ -183,8 +183,8 @@ class BootstrapTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Python 3.13 or newer is required", result.stderr)
         self.assertIn("3.12.3", result.stderr)
-        self.assertIn("mise exec -- ./runAnsible.sh", result.stderr)
         self.assertIn("docs/dependency-upgrades.md", result.stderr)
+        self.assertNotIn("mise exec --", result.stderr)
         self.assertEqual(result.stdout, "")
         self.assertEqual(config.read_bytes(), original)
 
