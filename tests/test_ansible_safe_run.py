@@ -889,11 +889,12 @@ class PreviewTests(unittest.TestCase):
         empty_strategy_plugins.mkdir()
         installed = Path(sysconfig.get_path("purelib")).resolve()
         probe = (
+            "from pathlib import Path\n"
             "from ansible.plugins.loader import strategy_loader\n"
             "ctx = strategy_loader.find_plugin_with_context('linear')\n"
             "assert ctx.plugin_resolved_collection == 'ansible.builtin', ctx.plugin_resolved_collection\n"
-            "assert ctx.plugin_resolved_path == str(__import__('pathlib').Path("
-            f"{str(installed / 'ansible/plugins/strategy/linear.py')!r})), ctx.plugin_resolved_path\n"
+            "assert Path(ctx.plugin_resolved_path).resolve() == Path("
+            f"{str(installed / 'ansible/plugins/strategy/linear.py')!r}), ctx.plugin_resolved_path\n"
             "strategy_loader.get('linear', class_only=True)\n"
         )
         result = subprocess.run(
