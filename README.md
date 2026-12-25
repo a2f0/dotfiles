@@ -17,7 +17,9 @@ mise install
 
 ## Provisioning
 
-Preview the changes before applying them:
+Preview the changes before applying them (prefix with `mise exec --` on a first
+run if `mise` is not activated on `PATH` yet and system `python3` is older than
+3.13):
 
 ```sh
 ./runAnsible.sh --check          # preview only

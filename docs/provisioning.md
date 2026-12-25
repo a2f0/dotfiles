@@ -12,8 +12,10 @@ The launcher works from outside the checkout and does not require activation or
 install into the ambient Python environment. Ansible 15 (`ansible-core` 2.22)
 requires Python 3.13 or newer on the controller, so Ubuntu 24.04 and Linux
 Mint 22 need the pinned Python from `mise install` rather than their system
-Python 3.12. Any controller Python used without mise must be 3.13 or newer and
-provide `venv` and `pip`.
+Python 3.12. On a fresh host where `mise` is not activated on `PATH` yet, run
+the launcher with `mise exec -- ./runAnsible.sh --check` (and
+`mise exec -- ./runAnsible.sh` to apply). Any controller Python used without
+mise must be 3.13 or newer and provide `venv` and `pip`.
 
 The launcher defaults `dotfiles_dir` to its own checkout, `clone_dotfiles` to
 `false`, and `ansible_python_interpreter` to its `.venv/bin/python3`. These values

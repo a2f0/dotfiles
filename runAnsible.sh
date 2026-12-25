@@ -55,7 +55,7 @@ check_python_version() {
   py_source="$2"
   if ! "$py_bin" -I -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 13) else 1)' >/dev/null 2>&1; then
     py_ver="$("$py_bin" -I -c 'import sys; print(".".join(str(part) for part in sys.version_info[:3]))' 2>/dev/null || echo unknown)"
-    echo "Python 3.13 or newer is required ($py_source is $py_ver); install the pinned Python with mise and follow docs/dependency-upgrades.md to create or replace .venv." >&2
+    echo "Python 3.13 or newer is required ($py_source is $py_ver); run 'mise exec -- ./runAnsible.sh' (after 'mise install') and follow docs/dependency-upgrades.md if replacing an older .venv." >&2
     exit 1
   fi
 }
