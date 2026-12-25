@@ -92,7 +92,6 @@ PLUGIN_DIRECTORIES = {
     "ANSIBLE_LOOKUP_PLUGINS": "lookup",
     "ANSIBLE_NETCONF_PLUGINS": "netconf",
     "ANSIBLE_SHELL_PLUGINS": "shell",
-    "ANSIBLE_STRATEGY_PLUGINS": "strategy",
     "ANSIBLE_TERMINAL_PLUGINS": "terminal",
     "ANSIBLE_TEST_PLUGINS": "test",
     "ANSIBLE_VARS_PLUGINS": "vars",
@@ -440,6 +439,7 @@ def trusted_runtime():
     implementations = [
         executable,
         packages / "ansible/plugins/callback/default.py",
+        packages / "ansible/plugins/strategy/linear.py",
         packages / "ansible_collections/ansible/posix/plugins/callback/json.py",
         packages / "ansible_collections/community/general/plugins/modules/osx_defaults.py",
         packages / "ansible_collections/community/general/plugins/modules/dconf.py",
@@ -809,11 +809,17 @@ def main(argv=None):
     command.extend(["-e", json.dumps(variables)])
     # Keep the audited module and collection graph independent of user config.
     with tempfile.TemporaryDirectory(prefix="dotfiles-ansible-home-") as isolated_ansible_home:
+        # Point strategy plugin search at an empty isolated directory so default
+        # host paths cannot shadow strategies while ansible-core still resolves
+        # `linear` as `ansible.builtin` without a third-party deprecation warning.
+        empty_strategy_plugins = Path(isolated_ansible_home) / "strategy-plugins"
+        empty_strategy_plugins.mkdir()
         environment = dict(
             ((key, value) for key, value in os.environ.items()
              if not key.startswith(("ANSIBLE_", "PYTHON"))),
             ANSIBLE_CONFIG=str(Path("ansible/ansible.cfg").resolve()),
             ANSIBLE_HOME=isolated_ansible_home,
+            ANSIBLE_STRATEGY_PLUGINS=str(empty_strategy_plugins),
             ANSIBLE_COLLECTIONS_PATH=str(packages),
             ANSIBLE_COLLECTIONS_SCAN_SYS_PATH="False",
             ANSIBLE_VARS_ENABLED="",

@@ -856,7 +856,13 @@ class PreviewTests(unittest.TestCase):
 
     def test_inherited_ansible_and_python_plugins_are_removed(self):
         path, preview = self.safe_directory_plan()
-        with patch.dict(os.environ, {"ANSIBLE_LIBRARY": "/tmp/foreign", "ANSIBLE_FILTER_PLUGINS": "/tmp/foreign", "PYTHONPATH": "/tmp/foreign", "PATH": f"{self.root}/shadow:/usr/bin"}), patch(
+        with patch.dict(os.environ, {
+            "ANSIBLE_LIBRARY": "/tmp/foreign",
+            "ANSIBLE_FILTER_PLUGINS": "/tmp/foreign",
+            "ANSIBLE_STRATEGY_PLUGINS": "/tmp/foreign",
+            "PYTHONPATH": "/tmp/foreign",
+            "PATH": f"{self.root}/shadow:/usr/bin",
+        }), patch(
             "scripts.deploy.ansible_safe_run.subprocess.run",
             return_value=subprocess.CompletedProcess([], 0, preview, ""),
         ) as run:
@@ -866,6 +872,10 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(environment["ANSIBLE_LIBRARY"], str(installed / "ansible/modules"))
         self.assertEqual(environment["ANSIBLE_FILTER_PLUGINS"], str(installed / "ansible/plugins/filter"))
         self.assertIn("dotfiles-ansible-home-", environment["ANSIBLE_HOME"])
+        self.assertEqual(
+            environment["ANSIBLE_STRATEGY_PLUGINS"],
+            str(Path(environment["ANSIBLE_HOME"]) / "strategy-plugins"),
+        )
         self.assertEqual(environment["ANSIBLE_VARS_ENABLED"], "")
         self.assertNotIn("PYTHONPATH", environment)
         self.assertEqual(environment["ANSIBLE_COLLECTIONS_SCAN_SYS_PATH"], "False")
@@ -873,6 +883,36 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(environment["PYTHONNOUSERSITE"], "1")
         self.assertEqual(environment["PYTHONSAFEPATH"], "1")
         self.assertEqual(run.call_args.args[0][:3], [sys.executable, "-I", str(Path(sysconfig.get_path("scripts")).resolve() / "ansible-playbook")])
+
+    def test_isolated_strategy_path_resolves_builtin_linear_without_deprecation(self):
+        empty_strategy_plugins = self.root / "strategy-plugins"
+        empty_strategy_plugins.mkdir()
+        installed = Path(sysconfig.get_path("purelib")).resolve()
+        probe = (
+            "from ansible.plugins.loader import strategy_loader\n"
+            "ctx = strategy_loader.find_plugin_with_context('linear')\n"
+            "assert ctx.plugin_resolved_collection == 'ansible.builtin', ctx.plugin_resolved_collection\n"
+            "assert ctx.plugin_resolved_path == str(__import__('pathlib').Path("
+            f"{str(installed / 'ansible/plugins/strategy/linear.py')!r})), ctx.plugin_resolved_path\n"
+            "strategy_loader.get('linear', class_only=True)\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", probe],
+            env={
+                "PATH": "/usr/bin:/bin",
+                "ANSIBLE_CONFIG": str(Path("ansible/ansible.cfg").resolve()),
+                "ANSIBLE_HOME": str(self.root / "ansible-home"),
+                "ANSIBLE_STRATEGY_PLUGINS": str(empty_strategy_plugins),
+                "ANSIBLE_NOCOLOR": "1",
+                "PYTHONNOUSERSITE": "1",
+                "PYTHONSAFEPATH": "1",
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("strategy plugins not included in ansible.builtin", result.stdout + result.stderr)
 
     def test_adjacent_group_vars_cannot_run_a_template_during_preview(self):
         playbook = self.root / "playbook.yaml"
@@ -1154,6 +1194,7 @@ class PreviewTests(unittest.TestCase):
         )
         for name in (
             "ansible/plugins/callback/default.py",
+            "ansible/plugins/strategy/linear.py",
             "ansible_collections/ansible/posix/plugins/callback/json.py",
             "ansible_collections/community/general/plugins/modules/osx_defaults.py",
             "ansible_collections/community/general/plugins/modules/dconf.py",
