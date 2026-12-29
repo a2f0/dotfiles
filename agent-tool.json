@@ -27,6 +27,9 @@
       "markdownlint-cli2": "local"
     }
   },
+  "skills": {
+    "profiles": ["core"]
+  },
   "pr": {
     "rejectClaudeBranding": true
   },
