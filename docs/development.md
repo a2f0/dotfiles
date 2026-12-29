@@ -130,6 +130,12 @@ command entrypoints stable and update tests, CI, documentation, and imports with
 any move. Shared branch, review, PR, and managed-skill mechanics come from the exact
 agent-tool pin; provisioning algorithms and validation remain repository-owned.
 
+## Mail filter review
+
+When reviewing or adding rules in `files/imapfilter.config.lua` against mail
+synced by OfflineIMAP to `~/Mail/gmail/INBOX`, inspect the mailbox read-only
+and modify only `files/imapfilter.config.lua` — never modify anything in `~/Mail/`.
+
 ## Shared validation
 
 The TypeScript code under `files/`, `scripts/`, and `tests/` must be free of

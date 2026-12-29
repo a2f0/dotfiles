@@ -19,6 +19,8 @@ repos:
         entry: node_modules/.bin/markdownlint-cli2
         language: system
         types: [markdown]
+        # Managed skills come verbatim from @a2f0/agent-tool and cannot be edited locally.
+        exclude: ^\.(agents|claude)/skills/
     -   id: ansible-lint
         name: ansible-lint
         entry: ansible-lint
